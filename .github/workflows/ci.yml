@@ -17,4 +17,4 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: rsmrtk/medera-workflow/check@bca492ca412f81fc0d1471de1c9f5e74acc4a50d # staging
+      - uses: rsmrtk/medera-workflow/check@bf852db365ee9d2810c236bef4ffebd5e89eb027 # staging
