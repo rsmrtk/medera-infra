@@ -6,7 +6,7 @@
   "time": { "from": "now-1h", "to": "now" },
   "refresh": "30s",
   "tags": ["jvm", "otel"],
-  "description": "OpenMRS backend JVM health, sourced from the OpenTelemetry Java agent over OTLP. Metric and attribute names follow OpenTelemetry semantic conventions, so this dashboard works against any OTLP-compatible backend, not just this stack's Alloy + Prometheus pair.",
+  "description": "Medera backend JVM health, sourced from the OpenTelemetry Java agent over OTLP. Metric and attribute names follow OpenTelemetry semantic conventions, so this dashboard works against any OTLP-compatible backend, not just this stack's Alloy + Prometheus pair.",
   "templating": {
     "list": [
       {
