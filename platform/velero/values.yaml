@@ -1,0 +1,64 @@
+# Velero: volume backups (not the DB) through Kopia to Garage. The operator backs up the DB physically with PITR (ADR-0006).
+image:
+  repository: velero/velero
+  tag: v1.18.2@sha256:37396519f399536e5f01427d723565ae69294ec3fb5625cf1c87c09eaa9de16b
+initContainers:
+  - name: velero-plugin-for-aws
+    image: velero/velero-plugin-for-aws:v1.14.5@sha256:10e721576fcdad8b3cf2824015f8bab859d86282bb70f4492be80bec00ff5d84
+    volumeMounts:
+      - { mountPath: /target, name: plugins }
+    resources:
+      requests: { cpu: 10m, memory: 32Mi }
+      limits: { memory: 64Mi }
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities: { drop: [ALL] }
+resources:
+  requests: { cpu: 50m, memory: 128Mi }
+  limits: { memory: 512Mi }
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  seccompProfile: { type: RuntimeDefault }
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: { drop: [ALL] }
+upgradeCRDs: false
+# Read-only root FS: Kopia writes the repository config to /udmrepo and the cache to $HOME/.cache (HOME=/ for uid 65532)
+extraVolumes:
+  - { name: udmrepo, emptyDir: {} }
+  - { name: cache, emptyDir: {} }
+extraVolumeMounts:
+  - { name: udmrepo, mountPath: /udmrepo }
+  - { name: cache, mountPath: /.cache }
+credentials:
+  useSecret: true
+  existingSecret: velero-s3
+snapshotsEnabled: false
+deployNodeAgent: true
+nodeAgent:
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 512Mi }
+configuration:
+  uploaderType: kopia
+  # Volumes are backed up only when annotated with backup.velero.io/backup-volumes
+  defaultVolumesToFsBackup: false
+  backupStorageLocation:
+    - name: default
+      provider: aws
+      bucket: velero
+      default: true
+      # platform-up.sh adds caCert from the internal cluster CA
+      config:
+        region: garage
+        s3ForcePathStyle: "true"
+        s3Url: https://garage.garage.svc:3443
+  volumeSnapshotLocation: []
+metrics:
+  serviceMonitor:
+    enabled: true
+  nodeAgentPodMonitor:
+    enabled: true

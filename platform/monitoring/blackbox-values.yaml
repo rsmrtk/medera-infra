@@ -1,0 +1,23 @@
+# Synthetic client: HTTPS through Envoy with certificate verification (local root CA) and a Host header.
+# It also provides the steady request flow for the availability SLI.
+resources:
+  requests: { cpu: 10m, memory: 32Mi }
+  limits: { memory: 64Mi }
+extraConfigmapMounts:
+  - name: root-ca
+    mountPath: /etc/blackbox/ca
+    configMap: blackbox-root-ca
+    readOnly: true
+config:
+  modules:
+    https_medera:
+      prober: http
+      timeout: 10s
+      http:
+        valid_status_codes: [200]
+        headers:
+          Host: medera.@DOMAIN@
+        tls_config:
+          ca_file: /etc/blackbox/ca/ca.crt
+          server_name: medera.@DOMAIN@
+        fail_if_not_ssl: true

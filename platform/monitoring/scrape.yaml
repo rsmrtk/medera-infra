@@ -1,0 +1,30 @@
+# Envoy proxy metrics (requests to Medera, codes, latency)
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: envoy-edge
+  namespace: monitoring
+spec:
+  namespaceSelector: { matchNames: [envoy-gateway-system] }
+  selector:
+    matchLabels: { gateway.envoyproxy.io/owning-gateway-name: edge }
+  podMetricsEndpoints:
+    - port: metrics
+      path: /stats/prometheus
+      interval: 30s
+---
+# Synthetic Medera check over the full path: Envoy, TLS, route, backend and its DB
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: medera
+  namespace: monitoring
+spec:
+  interval: 30s
+  module: https_medera
+  prober:
+    url: blackbox-prometheus-blackbox-exporter.monitoring.svc:9115
+  targets:
+    staticConfig:
+      static: ["https://ENVOY_SERVICE.envoy-gateway-system.svc/openmrs/health/alive"]
+      labels: { service: medera }

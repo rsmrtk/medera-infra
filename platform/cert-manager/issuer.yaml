@@ -1,0 +1,8 @@
+# Signs certificates with the local root CA. The root-ca Secret comes from OpenBao through ESO.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: rsmrtk-local-ca
+spec:
+  ca:
+    secretName: root-ca

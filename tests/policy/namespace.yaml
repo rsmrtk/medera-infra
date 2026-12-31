@@ -1,0 +1,9 @@
+# PSA baseline on purpose: baseline does not check runAsNonRoot and drop ALL,
+# so only Kyverno (the second barrier) can reject pods in this namespace.
+# No pods ever run here: the test uses only --dry-run=server.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: policy-test
+  labels:
+    pod-security.kubernetes.io/enforce: baseline

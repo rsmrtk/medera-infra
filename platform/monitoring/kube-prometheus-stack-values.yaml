@@ -1,0 +1,88 @@
+# Prometheus, Alertmanager, Grafana, kube-state-metrics, node-exporter (ADR-0013).
+# k3s does not expose controller-manager, scheduler, etcd and kube-proxy metrics separately: these targets and rules are off,
+# otherwise they would constantly report false unavailability.
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeEtcd: { enabled: false }
+kubeProxy: { enabled: false }
+defaultRules:
+  rules:
+    kubeControllerManager: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    kubeProxy: false
+    etcd: false
+
+prometheus:
+  prometheusSpec:
+    externalLabels: { env: "@ENV@" }
+    retention: 7d
+    retentionSize: 8GB
+    # Receives OTLP metrics from Alloy (OpenMRS JVM)
+    enableRemoteWriteReceiver: true
+    # Select every ServiceMonitor, PodMonitor, Probe and PrometheusRule, not only those with the release label
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests: { cpu: 200m, memory: 1Gi }
+      limits: { memory: 3Gi }
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources: { requests: { storage: 10Gi } }
+
+alertmanager:
+  alertmanagerSpec:
+    # ExternalSecret builds the config with Telegram from OpenBao (platform/monitoring/secrets.yaml)
+    useExistingSecret: true
+    configSecret: alertmanager-medera
+    resources:
+      requests: { cpu: 10m, memory: 64Mi }
+      limits: { memory: 256Mi }
+    storage:
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources: { requests: { storage: 1Gi } }
+
+grafana:
+  admin:
+    existingSecret: grafana-admin
+  grafana.ini:
+    server:
+      root_url: https://grafana.@DOMAIN@
+    auth.anonymous: { enabled: false }
+    users: { allow_sign_up: false }
+    dashboards: { default_home_dashboard_path: /tmp/dashboards/medera-slo.json }
+    analytics: { reporting_enabled: false, check_for_updates: false }
+  persistence: { enabled: false }
+  resources:
+    requests: { cpu: 50m, memory: 384Mi }
+    limits: { memory: 768Mi }
+  additionalDataSources:
+    - name: Loki
+      uid: loki
+      type: loki
+      url: http://loki.monitoring.svc:3100
+      access: proxy
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      searchNamespace: monitoring
+
+kube-state-metrics:
+  resources:
+    requests: { cpu: 10m, memory: 64Mi }
+    limits: { memory: 256Mi }
+prometheus-node-exporter:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+prometheusOperator:
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 256Mi }

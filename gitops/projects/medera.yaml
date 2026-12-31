@@ -1,0 +1,27 @@
+# Medera and its DB: only the medera namespace, only the listed kinds, no cluster resources
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: medera
+  namespace: argocd
+spec:
+  sourceRepos: ["https://github.com/rsmrtk/medera-envs.git"]
+  destinations:
+    - { server: https://kubernetes.default.svc, namespace: medera }
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - { group: k8s.mariadb.com, kind: "*" }
+    - { group: external-secrets.io, kind: ExternalSecret }
+    - { group: "", kind: ConfigMap }
+    - { group: "", kind: ServiceAccount }
+    - { group: rbac.authorization.k8s.io, kind: Role }
+    - { group: rbac.authorization.k8s.io, kind: RoleBinding }
+    - { group: batch, kind: CronJob }
+    - { group: "", kind: Service }
+    - { group: "", kind: PersistentVolumeClaim }
+    - { group: apps, kind: Deployment }
+    - { group: autoscaling, kind: HorizontalPodAutoscaler }
+    - { group: policy, kind: PodDisruptionBudget }
+    - { group: gateway.networking.k8s.io, kind: HTTPRoute }
+    - { group: gateway.envoyproxy.io, kind: BackendTrafficPolicy }
+    - { group: networking.k8s.io, kind: NetworkPolicy }

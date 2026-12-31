@@ -1,0 +1,18 @@
+# One replica per controller: a simulation. In production the admissionController needs 3 replicas and a PDB.
+admissionController:
+  container:
+    resources:
+      requests: { cpu: 100m, memory: 512Mi }
+      limits: { memory: 1024Mi }
+backgroundController:
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 128Mi }
+cleanupController:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+reportsController:
+  resources:
+    requests: { cpu: 50m, memory: 384Mi }
+    limits: { memory: 512Mi }

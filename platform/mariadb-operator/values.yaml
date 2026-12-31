@@ -1,0 +1,34 @@
+# Operator image by digest: it is also used for the agent and init containers of DB pods,
+# which must pass the Kyverno policy in the medera namespace. Source: the signed CI mirror in GHCR.
+image:
+  repository: ghcr.io/rsmrtk/medera/mariadb-operator
+  digest: sha256:f4b1f260a85f52ba54e537eb18ec9f7502aaa5d3234ce84f07cc43481d6a3076
+podSecurityContext: &psc
+  runAsNonRoot: true
+  runAsUser: 65532
+  seccompProfile: { type: RuntimeDefault }
+securityContext: &sc
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: { drop: [ALL] }
+resources:
+  requests: { cpu: 50m, memory: 128Mi }
+  limits: { memory: 512Mi }
+webhook:
+  podSecurityContext: *psc
+  securityContext: *sc
+  image:
+    repository: ghcr.io/rsmrtk/medera/mariadb-operator
+    digest: sha256:f4b1f260a85f52ba54e537eb18ec9f7502aaa5d3234ce84f07cc43481d6a3076
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+certController:
+  podSecurityContext: *psc
+  securityContext: *sc
+  image:
+    repository: ghcr.io/rsmrtk/medera/mariadb-operator
+    digest: sha256:f4b1f260a85f52ba54e537eb18ec9f7502aaa5d3234ce84f07cc43481d6a3076
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }

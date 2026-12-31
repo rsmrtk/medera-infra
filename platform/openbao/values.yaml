@@ -1,0 +1,52 @@
+global:
+  tlsDisable: false
+injector:
+  enabled: false
+server:
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 256Mi }
+  extraEnvironmentVars:
+    BAO_CACERT: /openbao/tls/ca.crt
+  volumes:
+    - name: tls
+      secret: { secretName: openbao-tls }
+    # KMS simulation: the static seal key lives in a Secret. In a cloud this is seal "awskms" or similar.
+    - name: seal
+      secret: { secretName: openbao-seal, defaultMode: 0400 }
+    - name: tmp
+      emptyDir: {}
+  volumeMounts:
+    - { name: tls, mountPath: /openbao/tls, readOnly: true }
+    - { name: seal, mountPath: /openbao/seal, readOnly: true }
+    - { name: tmp, mountPath: /tmp }
+  statefulSet:
+    securityContext:
+      pod:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      container:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: { drop: [ALL] }
+  dataStorage:
+    size: 1Gi
+  standalone:
+    config: |
+      ui = true
+      listener "tcp" {
+        address = "[::]:8200"
+        cluster_address = "[::]:8201"
+        tls_cert_file = "/openbao/tls/tls.crt"
+        tls_key_file = "/openbao/tls/tls.key"
+      }
+      storage "pebbledb" {
+        path = "/openbao/data/pebbledb"
+      }
+      seal "static" {
+        current_key_id = "local-1"
+        current_key = "file:///openbao/seal/key"
+      }

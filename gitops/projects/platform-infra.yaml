@@ -1,0 +1,22 @@
+# Platform operators managed by Argo (installation, not only policies). The limits are narrow on purpose:
+# only the kyverno namespace, only the chart repositories of these components,
+# and only the cluster kinds that operators need. The project is applied by the script, not by Argo.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform-infra
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/rsmrtk/medera-infra.git
+    - https://kyverno.github.io/kyverno/
+  destinations:
+    - { server: https://kubernetes.default.svc, namespace: kyverno }
+  clusterResourceWhitelist:
+    - { group: apiextensions.k8s.io, kind: CustomResourceDefinition }
+    - { group: rbac.authorization.k8s.io, kind: ClusterRole }
+    - { group: rbac.authorization.k8s.io, kind: ClusterRoleBinding }
+    - { group: admissionregistration.k8s.io, kind: ValidatingWebhookConfiguration }
+    - { group: admissionregistration.k8s.io, kind: MutatingWebhookConfiguration }
+  namespaceResourceWhitelist:
+    - { group: "*", kind: "*" }

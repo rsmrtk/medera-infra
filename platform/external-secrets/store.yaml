@@ -1,0 +1,124 @@
+# A separate store per purpose: its own OpenBao role, ServiceAccount, kv prefix
+# and list of namespaces. Compromising one namespace does not expose the secrets of others.
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: openbao
+spec:
+  conditions:
+    - namespaces: [cert-manager, argocd]
+  provider:
+    vault:
+      server: https://openbao.openbao.svc:8200
+      path: secret
+      version: v2
+      caProvider: { type: Secret, namespace: openbao, name: openbao-tls, key: ca.crt }
+      auth:
+        kubernetes:
+          mountPath: kubernetes
+          role: external-secrets
+          serviceAccountRef: { name: external-secrets, namespace: external-secrets, audiences: [openbao] }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: eso-storage
+  namespace: external-secrets
+automountServiceAccountToken: false
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: openbao-storage
+spec:
+  conditions:
+    - namespaces: [garage]
+  provider:
+    vault:
+      server: https://openbao.openbao.svc:8200
+      path: secret
+      version: v2
+      caProvider: { type: Secret, namespace: openbao, name: openbao-tls, key: ca.crt }
+      auth:
+        kubernetes:
+          mountPath: kubernetes
+          role: eso-storage
+          serviceAccountRef: { name: eso-storage, namespace: external-secrets, audiences: [openbao] }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: eso-medera
+  namespace: external-secrets
+automountServiceAccountToken: false
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: openbao-medera
+spec:
+  conditions:
+    - namespaces: [medera]
+  provider:
+    vault:
+      server: https://openbao.openbao.svc:8200
+      path: secret
+      version: v2
+      caProvider: { type: Secret, namespace: openbao, name: openbao-tls, key: ca.crt }
+      auth:
+        kubernetes:
+          mountPath: kubernetes
+          role: eso-medera
+          serviceAccountRef: { name: eso-medera, namespace: external-secrets, audiences: [openbao] }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: eso-velero
+  namespace: external-secrets
+automountServiceAccountToken: false
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: openbao-velero
+spec:
+  conditions:
+    - namespaces: [velero]
+  provider:
+    vault:
+      server: https://openbao.openbao.svc:8200
+      path: secret
+      version: v2
+      caProvider: { type: Secret, namespace: openbao, name: openbao-tls, key: ca.crt }
+      auth:
+        kubernetes:
+          mountPath: kubernetes
+          role: eso-velero
+          serviceAccountRef: { name: eso-velero, namespace: external-secrets, audiences: [openbao] }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: eso-monitoring
+  namespace: external-secrets
+automountServiceAccountToken: false
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: openbao-monitoring
+spec:
+  conditions:
+    - namespaces: [monitoring]
+  provider:
+    vault:
+      server: https://openbao.openbao.svc:8200
+      path: secret
+      version: v2
+      caProvider: { type: Secret, namespace: openbao, name: openbao-tls, key: ca.crt }
+      auth:
+        kubernetes:
+          mountPath: kubernetes
+          role: eso-monitoring
+          serviceAccountRef: { name: eso-monitoring, namespace: external-secrets, audiences: [openbao] }

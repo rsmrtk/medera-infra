@@ -1,0 +1,23 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: openbao-tls
+  namespace: openbao
+spec:
+  secretName: openbao-tls
+  duration: 2160h
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  dnsNames:
+    - openbao
+    - openbao.openbao
+    - openbao.openbao.svc
+    - openbao.openbao.svc.cluster.local
+  # 127.0.0.1 is needed by the bao CLI inside the pod and by the port-forward during bootstrap
+  ipAddresses: ["127.0.0.1"]
+  issuerRef:
+    name: cluster-internal-ca
+    kind: ClusterIssuer

@@ -1,0 +1,72 @@
+# Platform namespaces. PSA restricted everywhere; exceptions are recorded in ADRs.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: openbao
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: external-secrets
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kyverno
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: argocd
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    gateway-access: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: garage
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: medera
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    gateway-access: "true"
+    # Only signed images from the CI mirror (ADR-0012)
+    images.medera.io/verify: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mariadb-operator
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+# Exception to restricted: the Velero node-agent reads pod volumes through hostPath /var/lib/kubelet/pods as root (ADR-0007)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: velero
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/warn: restricted
+---
+# Exception to restricted: node-exporter reads node metrics through hostNetwork, hostPID and hostPath (ADR-0013)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/warn: restricted
+    gateway-access: "true"

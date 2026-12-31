@@ -1,0 +1,54 @@
+# Baseline requirements for every pod outside system namespaces.
+# PSA restricted already requires non-root and drop ALL; they are repeated here as defence in depth,
+# together with digests, resources and a read-only root FS, which PSA does not check.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: workload-hardening
+spec:
+  validationActions: [Deny]
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, daemonsets, jobs, cronjobs]
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values:
+            - kube-system
+            - kube-public
+            - kube-node-lease
+            - cert-manager
+            - envoy-gateway-system
+            - kyverno
+            - argocd
+            - openbao
+            - external-secrets
+            - velero
+            - monitoring
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  variables:
+    - name: containers
+      expression: object.spec.containers + object.spec.?initContainers.orValue([])
+  validations:
+    - expression: variables.containers.all(c, c.image.matches('@sha256:[a-f0-9]{64}$'))
+      message: "image must be pinned by digest (@sha256:...); bare tags, including latest, are not allowed"
+    - expression: >-
+        variables.containers.all(c,
+          'cpu' in c.?resources.?requests.orValue({}) &&
+          'memory' in c.?resources.?requests.orValue({}) &&
+          'memory' in c.?resources.?limits.orValue({}))
+      message: "every container must set requests.cpu, requests.memory and limits.memory"
+    - expression: >-
+        variables.containers.all(c,
+          c.?securityContext.?runAsNonRoot.orValue(object.spec.?securityContext.?runAsNonRoot.orValue(false)) == true)
+      message: "container must run as non-root (runAsNonRoot: true)"
+    - expression: variables.containers.all(c, c.?securityContext.?readOnlyRootFilesystem.orValue(false) == true)
+      message: "securityContext.readOnlyRootFilesystem: true is required"
+    - expression: variables.containers.all(c, 'ALL' in c.?securityContext.?capabilities.?drop.orValue([]))
+      message: "securityContext.capabilities.drop: [ALL] is required"

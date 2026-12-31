@@ -1,0 +1,13 @@
+# Daily backup of the /openmrs/data volume (Kopia to Garage). Manifests are saved without Secrets: secrets live in OpenBao,
+# not in the backup bucket. The operator backs up the DB separately (ADR-0006).
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: medera-data
+  namespace: velero
+spec:
+  schedule: "30 2 * * *"
+  template:
+    includedNamespaces: [medera]
+    excludedResources: [secrets]
+    ttl: 168h0m0s

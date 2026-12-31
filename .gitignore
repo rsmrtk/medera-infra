@@ -1,0 +1,9 @@
+*.kubeconfig
+*.key
+*.pem
+.env
+.env.*
+!.env.example
+.build/
+e2e/node_modules/
+.idea/

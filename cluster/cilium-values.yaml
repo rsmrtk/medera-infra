@@ -1,0 +1,13 @@
+# Cilium 1.20.6 on k3s without flannel. kube-proxy stays with k3s (kubeProxyReplacement is off).
+ipam:
+  operator:
+    # Matches the default k3s podCIDR
+    clusterPoolIPv4PodCIDRList: ["10.42.0.0/16"]
+kubeProxyReplacement: false
+operator:
+  replicas: 1
+hubble:
+  enabled: false
+resources:
+  requests: { cpu: 100m, memory: 256Mi }
+  limits: { memory: 512Mi }

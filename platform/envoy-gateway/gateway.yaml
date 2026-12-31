@@ -1,0 +1,96 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ingress
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: edge
+  namespace: envoy-gateway-system
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyHpa:
+        minReplicas: 2
+        maxReplicas: 4
+        metrics:
+          - type: Resource
+            resource:
+              name: cpu
+              target: { type: Utilization, averageUtilization: 70 }
+      envoyPDB:
+        minAvailable: 1
+      envoyDeployment:
+        container:
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: eg
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  parametersRef:
+    group: gateway.envoyproxy.io
+    kind: EnvoyProxy
+    name: edge
+    namespace: envoy-gateway-system
+---
+# One wildcard certificate per domain; the key stays in the ingress namespace
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: wildcard-rsmrtk-camp
+  namespace: ingress
+spec:
+  secretName: wildcard-rsmrtk-camp-tls
+  dnsNames: ["*.@DOMAIN@"]
+  duration: 2160h
+  renewBefore: 720h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  issuerRef: { name: rsmrtk-local-ca, kind: ClusterIssuer, group: cert-manager.io }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: edge
+  namespace: ingress
+spec:
+  gatewayClassName: eg
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      hostname: "*.@DOMAIN@"
+      allowedRoutes:
+        namespaces: { from: Same }
+    - name: https
+      port: 443
+      protocol: HTTPS
+      hostname: "*.@DOMAIN@"
+      tls:
+        mode: Terminate
+        certificateRefs: [{ kind: Secret, name: wildcard-rsmrtk-camp-tls }]
+      allowedRoutes:
+        # Routes only from namespaces that are explicitly allowed by a label
+        namespaces:
+          from: Selector
+          selector: { matchLabels: { gateway-access: "true" } }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: https-redirect
+  namespace: ingress
+spec:
+  parentRefs: [{ name: edge, sectionName: http }]
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect: { scheme: https, statusCode: 301 }

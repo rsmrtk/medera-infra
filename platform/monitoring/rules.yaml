@@ -1,0 +1,158 @@
+# Medera SLOs and alerts (ADR-0013). Targets are set in advance and verified by measurement, not claimed as achieved.
+#   Availability: 99.5% of synthetic checks of /openmrs/health/alive succeed over 30 days (error budget 0.5%).
+#   Latency: 95% of backend requests through Envoy are faster than 1 s over 30 days (budget 5%).
+# Multiwindow burn rate (Google SRE Workbook): page at 14.4x (1h/5m) and 6x (6h/30m), ticket at 1x (3d/6h).
+#
+# SLA/SLO/SLI, error budget and burn rate are computed ONLY during business hours (Mon-Fri 09:00-18:00 Europe/Kyiv),
+# because the cluster is local: outside working hours the Mac sleeps, the cluster stops, and gaps or cold starts
+# would falsely burn the budget. Gate: the medera:business_hours rule. It is in UTC (Prometheus has no time zones):
+#   winter (EET, UTC+2): 07:00-16:00 UTC = 09:00-18:00 Kyiv.  <-- active now
+#   DST WARNING: in summer (EEST, UTC+3) move the window to 06:00-15:00 UTC, otherwise the gate is off by 1 h.
+# Other metrics (response codes, p50/p95/p99, backups, DR) are NOT gated and always show the current state.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: medera-slo
+  namespace: monitoring
+spec:
+  groups:
+    - name: medera-slo-recording
+      interval: 30s
+      rules:
+        # Business hours gate: 1 on Mon-Fri 07:00-16:00 UTC (09:00-18:00 Kyiv, winter), otherwise no sample.
+        - record: medera:business_hours
+          expr: vector(1) and (hour() >= 7) and (hour() < 16) and (day_of_week() >= 1) and (day_of_week() <= 5)
+        # Instant availability, recorded only during business hours; avg_over_time[30d] ignores the gaps outside them.
+        - record: medera:availability:bh
+          expr: probe_success{service="medera"} and on() medera:business_hours
+        - record: medera:availability_errors:ratio_rate5m
+          expr: (1 - avg_over_time(probe_success{service="medera"}[5m])) and on() medera:business_hours
+        - record: medera:availability_errors:ratio_rate30m
+          expr: (1 - avg_over_time(probe_success{service="medera"}[30m])) and on() medera:business_hours
+        - record: medera:availability_errors:ratio_rate1h
+          expr: (1 - avg_over_time(probe_success{service="medera"}[1h])) and on() medera:business_hours
+        - record: medera:availability_errors:ratio_rate6h
+          expr: (1 - avg_over_time(probe_success{service="medera"}[6h])) and on() medera:business_hours
+        - record: medera:availability_errors:ratio_rate3d
+          expr: (1 - avg_over_time(probe_success{service="medera"}[3d])) and on() medera:business_hours
+        - record: medera:latency_slow:ratio_rate5m
+          expr: >-
+            (
+              1 - (
+                sum(rate(envoy_cluster_upstream_rq_time_bucket{envoy_cluster_name=~"httproute/medera/medera/rule/2", le="1000.0"}[5m]))
+                / sum(rate(envoy_cluster_upstream_rq_time_count{envoy_cluster_name=~"httproute/medera/medera/rule/2"}[5m]))
+              )
+            ) and on() medera:business_hours
+        - record: medera:latency_slow:ratio_rate1h
+          expr: >-
+            (
+              1 - (
+                sum(rate(envoy_cluster_upstream_rq_time_bucket{envoy_cluster_name=~"httproute/medera/medera/rule/2", le="1000.0"}[1h]))
+                / sum(rate(envoy_cluster_upstream_rq_time_count{envoy_cluster_name=~"httproute/medera/medera/rule/2"}[1h]))
+              )
+            ) and on() medera:business_hours
+        - record: medera:latency_slow:ratio_rate6h
+          expr: >-
+            (
+              1 - (
+                sum(rate(envoy_cluster_upstream_rq_time_bucket{envoy_cluster_name=~"httproute/medera/medera/rule/2", le="1000.0"}[6h]))
+                / sum(rate(envoy_cluster_upstream_rq_time_count{envoy_cluster_name=~"httproute/medera/medera/rule/2"}[6h]))
+              )
+            ) and on() medera:business_hours
+        - record: medera:latency_slow:ratio_rate30m
+          expr: >-
+            (
+              1 - (
+                sum(rate(envoy_cluster_upstream_rq_time_bucket{envoy_cluster_name=~"httproute/medera/medera/rule/2", le="1000.0"}[30m]))
+                / sum(rate(envoy_cluster_upstream_rq_time_count{envoy_cluster_name=~"httproute/medera/medera/rule/2"}[30m]))
+              )
+            ) and on() medera:business_hours
+
+    - name: medera-slo-alerts
+      rules:
+        - alert: MederaAvailabilityBudgetBurnFast
+          expr: >-
+            medera:availability_errors:ratio_rate1h > (14.4 * 0.005)
+            and medera:availability_errors:ratio_rate5m > (14.4 * 0.005)
+          for: 2m
+          labels: { severity: page }
+          annotations:
+            summary: "Medera is unavailable: the availability error budget burns 14.4 times faster than allowed"
+            description: "Failed checks over 1 h: {{ $value | humanizePercentage }}. At this rate the monthly budget is gone in about 2 days."
+            runbook_url: https://github.com/rsmrtk/medera-docs/blob/master/runbooks/medera-availability.md
+        - alert: MederaAvailabilityBudgetBurnSlow
+          expr: >-
+            medera:availability_errors:ratio_rate6h > (6 * 0.005)
+            and medera:availability_errors:ratio_rate30m > (6 * 0.005)
+          for: 15m
+          labels: { severity: page }
+          annotations:
+            summary: "Medera is partly unavailable: the error budget burns 6 times faster than allowed"
+            runbook_url: https://github.com/rsmrtk/medera-docs/blob/master/runbooks/medera-availability.md
+        - alert: MederaAvailabilityBudgetBurnTicket
+          expr: >-
+            medera:availability_errors:ratio_rate3d > 0.005
+            and medera:availability_errors:ratio_rate6h > 0.005
+          for: 1h
+          labels: { severity: ticket }
+          annotations:
+            summary: "Medera availability over 3 days is below the 99.5% SLO"
+            runbook_url: https://github.com/rsmrtk/medera-docs/blob/master/runbooks/medera-availability.md
+        - alert: MederaLatencyBudgetBurnFast
+          expr: >-
+            medera:latency_slow:ratio_rate1h > (14.4 * 0.05)
+            and medera:latency_slow:ratio_rate5m > (14.4 * 0.05)
+          for: 2m
+          labels: { severity: page }
+          annotations:
+            summary: "Medera is slow: more than 72% of backend requests take longer than 1 s"
+            runbook_url: https://github.com/rsmrtk/medera-docs/blob/master/runbooks/medera-latency.md
+        - alert: MederaLatencyBudgetBurnSlow
+          expr: >-
+            medera:latency_slow:ratio_rate6h > (6 * 0.05)
+            and medera:latency_slow:ratio_rate30m > (6 * 0.05)
+          for: 15m
+          labels: { severity: ticket }
+          annotations:
+            summary: "Medera is slow: more than 30% of backend requests have taken longer than 1 s for hours"
+            runbook_url: https://github.com/rsmrtk/medera-docs/blob/master/runbooks/medera-latency.md
+
+    - name: medera-data-safety
+      rules:
+        - alert: MederaSyntheticProbeMissing
+          # Gated by business hours: outside working hours the Mac sleeps and there are no probes. That is expected, not an incident.
+          expr: absent(probe_success{service="medera"}) and on() medera:business_hours
+          for: 10m
+          labels: { severity: ticket }
+          annotations:
+            summary: "No synthetic check data for Medera: the availability SLO is blind"
+            runbook_url: https://github.com/rsmrtk/medera-docs/blob/master/runbooks/monitoring-blind.md
+        - alert: MariaDBPhysicalBackupStale
+          expr: >-
+            time() - max(kube_job_status_completion_time{namespace="medera", job_name=~"medera-db-[0-9]+"}) > 7 * 3600
+            or absent(kube_job_status_completion_time{namespace="medera", job_name=~"medera-db-[0-9]+"})
+          for: 15m
+          labels: { severity: ticket }
+          annotations:
+            summary: "The full MariaDB backup is older than 7 h (scheduled every 6 h)"
+            runbook_url: https://github.com/rsmrtk/medera-docs/blob/master/runbooks/backup-stale.md
+        - alert: DRCanaryStale
+          expr: time() - kube_cronjob_status_last_successful_time{namespace="medera", cronjob="dr-canary"} > 20 * 60
+          for: 5m
+          labels: { severity: ticket }
+          annotations:
+            summary: "The DR canary has not written to the DB for over 20 min: RPO is not measured, the binlog is not closed"
+            runbook_url: https://github.com/rsmrtk/medera-docs/blob/master/runbooks/backup-stale.md
+        - alert: RestoreTestFailed
+          expr: kube_job_status_failed{namespace="medera", job_name=~"restore-test.*"} > 0
+          labels: { severity: ticket }
+          annotations:
+            summary: "Restore test {{ $labels.job_name }} failed: the backup may be unrecoverable"
+            runbook_url: https://github.com/rsmrtk/medera-docs/blob/master/runbooks/restore.md
+        - alert: VeleroBackupStale
+          expr: time() - velero_backup_last_successful_timestamp{schedule="medera-data"} > 26 * 3600
+          for: 15m
+          labels: { severity: ticket }
+          annotations:
+            summary: "The Velero backup of the /openmrs/data volume is older than 26 h"
+            runbook_url: https://github.com/rsmrtk/medera-docs/blob/master/runbooks/backup-stale.md

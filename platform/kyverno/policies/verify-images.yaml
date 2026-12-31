@@ -1,0 +1,63 @@
+# Supply chain (ADR-0012): in namespaces labelled images.medera.io/verify=true pods run only images from our GHCR mirror,
+# signed by the images.yml workflow of medera-workflow (keyless cosign, Rekor). medera-envs sets the trusted branch.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: trusted-registry
+spec:
+  validationActions: [Deny]
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, daemonsets, jobs, cronjobs]
+  matchConstraints:
+    namespaceSelector:
+      matchLabels: { images.medera.io/verify: "true" }
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  validations:
+    - expression: >-
+        (object.spec.containers + object.spec.?initContainers.orValue([]))
+        .all(c, c.image.startsWith('ghcr.io/rsmrtk/medera/'))
+      message: "only images from ghcr.io/rsmrtk/medera/ are allowed (the mirror that CI scans and signs)"
+---
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: verify-signatures
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  matchConstraints:
+    namespaceSelector:
+      matchLabels: { images.medera.io/verify: "true" }
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchImageReferences:
+    - glob: "ghcr.io/rsmrtk/medera/*"
+  validationConfigurations:
+    mutateDigest: false
+    verifyDigest: true
+    required: true
+  attestors:
+    - name: ci
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subject: https://github.com/rsmrtk/medera-workflow/.github/workflows/images.yml@refs/heads/master
+        ctlog:
+          url: https://rekor.sigstore.dev
+  variables:
+    - name: allImages
+      expression: images.?containers.orValue([]) + images.?initContainers.orValue([])
+  validations:
+    - expression: variables.allImages.map(image, verifyImageSignatures(image, [attestors.ci])).all(n, n > 0)
+      message: "image is not signed by the images.yml workflow of rsmrtk/medera-workflow"

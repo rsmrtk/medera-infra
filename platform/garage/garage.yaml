@@ -1,0 +1,155 @@
+# Garage: S3 storage for backups. One node, replication_factor 1: a simulation.
+# In a cloud: S3 with Object Lock and versioning in a separate account (see ADR-0007).
+# S3 listens only on 127.0.0.1; outside the pod only the TLS proxy on 3443 is reachable.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: garage-config
+  namespace: garage
+data:
+  garage.toml: |
+    metadata_dir = "/var/lib/garage/meta"
+    data_dir = "/var/lib/garage/data"
+    db_engine = "lmdb"
+    lmdb_map_size = "4G"
+    metadata_fsync = true
+    replication_factor = 1
+    rpc_bind_addr = "[::]:3901"
+    rpc_public_addr = "127.0.0.1:3901"
+    # rpc_secret and admin_token come through env: Garage wants 0600 files owned by its uid, but Secret volumes belong to root
+
+    [s3_api]
+    api_bind_addr = "127.0.0.1:3900"
+    s3_region = "garage"
+
+    [admin]
+    # Admin API with a token; /health without a token is needed by kubelet probes
+    api_bind_addr = "[::]:3903"
+  nginx.conf: |
+    server {
+      listen 3443 ssl;
+      ssl_certificate /etc/garage-tls/tls.crt;
+      ssl_certificate_key /etc/garage-tls/tls.key;
+      ssl_protocols TLSv1.2 TLSv1.3;
+      client_max_body_size 0;
+      proxy_request_buffering off;
+      proxy_buffering off;
+      location / {
+        proxy_pass http://127.0.0.1:3900;
+        # Host is not changed: the SigV4 signature depends on it
+        proxy_set_header Host $http_host;
+        proxy_http_version 1.1;
+      }
+    }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: garage-tls
+  namespace: garage
+spec:
+  secretName: garage-tls
+  duration: 2160h
+  renewBefore: 720h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  dnsNames: [garage, garage.garage, garage.garage.svc, garage.garage.svc.cluster.local]
+  ipAddresses: ["127.0.0.1"]
+  issuerRef: { name: cluster-internal-ca, kind: ClusterIssuer }
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: garage-secrets
+  namespace: garage
+spec:
+  refreshInterval: 1h
+  secretStoreRef: { kind: ClusterSecretStore, name: openbao-storage }
+  target: { name: garage-secrets, creationPolicy: Owner }
+  dataFrom:
+    - extract: { key: storage/garage }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: garage
+  namespace: garage
+spec:
+  selector: { app: garage }
+  ports:
+    - { name: s3-tls, port: 3443, targetPort: 3443 }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: garage
+  namespace: garage
+spec:
+  serviceName: garage
+  replicas: 1
+  selector: { matchLabels: { app: garage } }
+  template:
+    metadata:
+      labels: { app: garage }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: garage
+          image: dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
+          command: ["/garage", "-c", "/etc/garage/garage.toml", "server"]
+          ports: [{ containerPort: 3903, name: admin }]
+          env:
+            - name: GARAGE_RPC_SECRET
+              valueFrom: { secretKeyRef: { name: garage-secrets, key: rpc_secret } }
+            - name: GARAGE_ADMIN_TOKEN
+              valueFrom: { secretKeyRef: { name: garage-secrets, key: admin_token } }
+          readinessProbe:
+            httpGet: { path: /health, port: 3903 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          volumeMounts:
+            - { name: config, mountPath: /etc/garage/garage.toml, subPath: garage.toml }
+            - { name: meta, mountPath: /var/lib/garage/meta }
+            - { name: data, mountPath: /var/lib/garage/data }
+        - name: tls-proxy
+          image: nginxinc/nginx-unprivileged:1.29-alpine@sha256:0c79d56aee561a1d81c63f00eee5fb5fe29279560cdc55e91425133104c7fbe6
+          ports: [{ containerPort: 3443, name: s3-tls }]
+          readinessProbe:
+            tcpSocket: { port: 3443 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 64Mi }
+          volumeMounts:
+            - { name: config, mountPath: /etc/nginx/conf.d/default.conf, subPath: nginx.conf }
+            - { name: tls, mountPath: /etc/garage-tls, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: config
+          configMap: { name: garage-config }
+        - name: tls
+          secret: { secretName: garage-tls }
+        - name: tmp
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata: { name: meta }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 1Gi } }
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 10Gi } }

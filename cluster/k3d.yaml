@@ -1,0 +1,49 @@
+# Local cluster: 1 server + 3 agents (k3s in k3d on OrbStack). Rendered by scripts/cluster-up.sh. Decision: ADR-0001
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: @CLUSTER@
+servers: 1
+agents: 3
+image: rancher/k3s:v1.35.5-k3s1@sha256:2074403abe1bded11ef3dde09d457e13be8e0b64c218b1c4f8269b4565cfbc65
+kubeAPI:
+  hostIP: "127.0.0.1"
+  hostPort: "@API_PORT@"
+ports:
+  # Reachable only from this Mac: Envoy Gateway (Service LoadBalancer) behind the k3d load balancer
+  - port: 127.0.0.1:@HTTP_PORT@:80
+    nodeFilters: [loadbalancer]
+  - port: 127.0.0.1:@HTTPS_PORT@:443
+    nodeFilters: [loadbalancer]
+options:
+  k3d:
+    wait: true
+    timeout: "180s"
+  k3s:
+    extraArgs:
+      # Cilium provides CNI and NetworkPolicy (ADR-0002)
+      - arg: --flannel-backend=none
+        nodeFilters: [server:*]
+      - arg: --disable-network-policy
+        nodeFilters: [server:*]
+      # Envoy Gateway provides ingress, the bundled Traefik is not needed
+      - arg: --disable=traefik
+        nodeFilters: [server:*]
+      # Encrypts Secrets in the k3s datastore
+      - arg: --secrets-encryption
+        nodeFilters: [server:*]
+      # Workloads run only on agent nodes
+      - arg: --node-taint=node-role.kubernetes.io/control-plane=true:NoSchedule
+        nodeFilters: [server:*]
+    nodeLabels:
+      # Simulates three zones for topology spread (real AZs in a cloud)
+      - label: topology.kubernetes.io/zone=zone-a
+        nodeFilters: [agent:0]
+      - label: topology.kubernetes.io/zone=zone-b
+        nodeFilters: [agent:1]
+      - label: topology.kubernetes.io/zone=zone-c
+        nodeFilters: [agent:2]
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    # Do not switch the current context: scripts always pass --context
+    switchCurrentContext: false
