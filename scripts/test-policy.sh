@@ -47,5 +47,15 @@ probe "no drop ALL" 'del(.spec.containers[0].securityContext.capabilities)' deny
 probe "Deployment with a bare tag (autogen)" '{apiVersion: "apps/v1", kind: "Deployment", metadata: {name: "policy-probe"},
   spec: {selector: {matchLabels: {app: "p"}}, template: {metadata: {labels: {app: "p"}}, spec: (.spec | .containers[0].image="nginx:1.29")}}}' deny "digest"
 
+# The PITR job pod must get a writable /tmp, otherwise mariadb-binlog silently cuts large events
+mounts=$(jq '.metadata.labels = {"batch.kubernetes.io/job-name": "probe-pitr"} | .spec.containers[0].name = "mariadb"' <<<"$good" \
+  | $K -n "$NS" apply --dry-run=server -o json -f - \
+  | jq -c '[(.spec.volumes[]? | select(.name == "tmp" and .emptyDir != null) | .name), (.spec.containers[0].volumeMounts[]? | select(.mountPath == "/tmp") | .name)]')
+if [ "$mounts" = '["tmp","tmp"]' ]; then
+  echo "OK    PITR restore pod: /tmp added by Kyverno"
+else
+  echo "FAIL  PITR restore pod: no writable /tmp ($mounts)"; fail=1
+fi
+
 if [ $fail -ne 0 ]; then echo "FAIL: some results differ from the expected ones"; exit 1; fi
 echo "OK: admission policies work"

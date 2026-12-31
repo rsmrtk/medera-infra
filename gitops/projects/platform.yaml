@@ -1,4 +1,4 @@
-# Platform policies: only Kyverno ValidatingPolicy and ImageValidatingPolicy, no other kinds
+# Platform policies: only Kyverno ValidatingPolicy, ImageValidatingPolicy and MutatingPolicy, no other kinds
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
@@ -11,4 +11,5 @@ spec:
   clusterResourceWhitelist:
     - { group: policies.kyverno.io, kind: ValidatingPolicy }
     - { group: policies.kyverno.io, kind: ImageValidatingPolicy }
+    - { group: policies.kyverno.io, kind: MutatingPolicy }
   namespaceResourceWhitelist: []

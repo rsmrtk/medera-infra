@@ -3,3 +3,4 @@ kind: Kustomization
 resources:
   - verify-images.yaml
   - workload-hardening.yaml
+  - restore-tmp.yaml

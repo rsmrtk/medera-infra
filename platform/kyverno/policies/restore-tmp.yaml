@@ -1,0 +1,33 @@
+# mariadb-operator runs the PITR job with a read-only root filesystem and no /tmp, and its API cannot add volumes to it.
+# mariadb-binlog spills large row events to a temporary file; without /tmp it cuts the event short and still exits 0,
+# so the replay fails with "Decoding of base64 string failed" (ADR-0017). Remove when the operator mounts /tmp itself.
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: pitr-restore-tmp
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE]
+        resources: [pods]
+  matchConditions:
+    - name: pitr-restore-job
+      expression: >-
+        object.metadata.?labels["batch.kubernetes.io/job-name"].orValue("").endsWith("-pitr")
+        && !object.spec.?volumes.orValue([]).exists(v, v.name == "tmp")
+  mutations:
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        expression: >-
+          Object{
+            spec: Object.spec{
+              volumes: [Object.spec.volumes{name: "tmp", emptyDir: Object.spec.volumes.emptyDir{}}],
+              containers: [Object.spec.containers{
+                name: "mariadb",
+                volumeMounts: [Object.spec.containers.volumeMounts{name: "tmp", mountPath: "/tmp"}]
+              }]
+            }
+          }
