@@ -1,5 +1,5 @@
 global:
-  domain: argocd.@DOMAIN@
+  domain: medera.argocd.@DOMAIN@
 configs:
   params:
     # TLS is terminated by Envoy Gateway; gateway -> argocd-server traffic stays inside the cluster
@@ -30,7 +30,7 @@ dex:
   enabled: false
 notifications:
   enabled: true
-  argocdUrl: https://argocd.@DOMAIN@
+  argocdUrl: https://medera.argocd.@DOMAIN@
   # ESO puts the bot token here from OpenBao (platform/telegram); make telegram sets the chat id as an AppProject annotation,
   # so Git holds neither the token nor the recipient
   secret:

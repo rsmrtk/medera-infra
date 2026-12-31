@@ -5,6 +5,6 @@ metadata:
   namespace: argocd
 spec:
   parentRefs: [{ name: edge, namespace: ingress, sectionName: https }]
-  hostnames: ["argocd.@DOMAIN@"]
+  hostnames: ["medera.argocd.@DOMAIN@"]
   rules:
     - backendRefs: [{ name: argocd-server, port: 80 }]

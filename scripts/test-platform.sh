@@ -4,7 +4,7 @@ set -euo pipefail
 # shellcheck source=scripts/env.sh
 . "$(cd "$(dirname "$0")" && pwd)/env.sh"
 K="kubectl --context $CTX"
-URL=https://argocd.$DOMAIN
+URL=https://medera.argocd.$DOMAIN
 PASS_FILE="$STATE_DIR/argocd-ops.pass"
 
 sealed=$($K -n openbao exec openbao-0 -- bao status -format=json | jq -r .sealed)

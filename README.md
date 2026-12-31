@@ -5,8 +5,8 @@ Infrastructure for Medera: two identical local clusters, `medera-staging` and `m
 | | staging | prod |
 |---|---|---|
 | Application | https://medera.stage.rsmrtk-camp.online | https://medera.rsmrtk-camp.online |
-| Grafana | https://grafana.stage.rsmrtk-camp.online | https://grafana.rsmrtk-camp.online |
-| Argo CD | https://argocd.stage.rsmrtk-camp.online | https://argocd.rsmrtk-camp.online |
+| Grafana | https://medera.grafana.stage.rsmrtk-camp.online | https://medera.grafana.rsmrtk-camp.online |
+| Argo CD | https://medera.argocd.stage.rsmrtk-camp.online | https://medera.argocd.rsmrtk-camp.online |
 | Branch | `staging` | `master` |
 | Sync | automatic, self-healing | manual |
 | Alerts | visible in Alertmanager and Grafana, page no one | Telegram |

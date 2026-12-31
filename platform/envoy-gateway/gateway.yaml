@@ -50,7 +50,8 @@ metadata:
   namespace: ingress
 spec:
   secretName: wildcard-rsmrtk-camp-tls
-  dnsNames: ["*.@DOMAIN@"]
+  # a wildcard covers one label only
+  dnsNames: ["*.@DOMAIN@", "medera.grafana.@DOMAIN@", "medera.argocd.@DOMAIN@"]
   duration: 2160h
   renewBefore: 720h
   privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }

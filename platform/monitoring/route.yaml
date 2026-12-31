@@ -5,6 +5,6 @@ metadata:
   namespace: monitoring
 spec:
   parentRefs: [{ name: edge, namespace: ingress, sectionName: https }]
-  hostnames: ["grafana.@DOMAIN@"]
+  hostnames: ["medera.grafana.@DOMAIN@"]
   rules:
     - backendRefs: [{ name: kube-prometheus-stack-grafana, port: 80 }]
