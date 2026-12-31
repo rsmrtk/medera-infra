@@ -21,6 +21,15 @@ options:
     timeout: "180s"
   k3s:
     extraArgs:
+      # Node names without the k3d- prefix, which k3d puts on its containers
+      - arg: --node-name=@CLUSTER@-server-0
+        nodeFilters: [server:0]
+      - arg: --node-name=@CLUSTER@-agent-0
+        nodeFilters: [agent:0]
+      - arg: --node-name=@CLUSTER@-agent-1
+        nodeFilters: [agent:1]
+      - arg: --node-name=@CLUSTER@-agent-2
+        nodeFilters: [agent:2]
       # Cilium provides CNI and NetworkPolicy (ADR-0002)
       - arg: --flannel-backend=none
         nodeFilters: [server:*]
@@ -44,6 +53,6 @@ options:
       - label: topology.kubernetes.io/zone=zone-c
         nodeFilters: [agent:2]
   kubeconfig:
-    updateDefaultKubeconfig: true
-    # Do not switch the current context: scripts always pass --context
+    # cluster-up.sh writes the kubeconfig entry itself, named after the cluster
+    updateDefaultKubeconfig: false
     switchCurrentContext: false

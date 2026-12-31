@@ -8,7 +8,7 @@ APP_DIR="${APP_DIR:-$WORKSPACE/medera}"
 WORKFLOW_DIR="${WORKFLOW_DIR:-$WORKSPACE/medera-workflow}"
 # shellcheck source=/dev/null
 . "$ENVS_DIR/$ENV/env.sh"
-CTX="k3d-$CLUSTER"
+CTX="$CLUSTER" # cluster-up.sh writes this context without the k3d- prefix
 STATE_DIR="$HOME/.config/medera/$ENV"
 CA_DIR="$HOME/.config/medera/ca"
 

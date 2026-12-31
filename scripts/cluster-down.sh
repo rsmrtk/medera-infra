@@ -6,6 +6,7 @@ set -euo pipefail
 
 if k3d cluster list -o json | jq -e --arg n "$CLUSTER" '.[] | select(.name == $n)' >/dev/null; then
   k3d cluster delete "$CLUSTER"
+  "$(dirname "$0")/kubeconfig-remove.sh"
 else
   echo "cluster ${CLUSTER} does not exist, nothing to delete"
 fi

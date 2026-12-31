@@ -1,6 +1,6 @@
 # medera-infra
 
-Infrastructure for Medera: two identical local clusters, `medera-staging` and `medera-prod`, on k3d.
+Infrastructure for Medera: two identical local clusters, `medera-staging` and `medera`, on k3d.
 
 | | staging | prod |
 |---|---|---|

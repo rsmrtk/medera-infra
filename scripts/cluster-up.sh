@@ -13,6 +13,16 @@ if ! k3d cluster list -o json | jq -e --arg n "$CLUSTER" '.[] | select(.name == 
   k3d cluster create --config "$cfg/k3d.yaml"
 fi
 
+# Kubeconfig entry named after the cluster (k3d would call it k3d-<name>). The current context is not switched
+kubeconfig="$HOME/.kube/config"
+work=$(mktemp -d)
+"$ROOT/scripts/kubeconfig-remove.sh"
+k3d kubeconfig get "$CLUSTER" | sed -E "s/(k3d|admin@k3d)-$CLUSTER/$CLUSTER/g" >"$work/new"
+KUBECONFIG="$kubeconfig:$work/new" kubectl config view --flatten --raw >"$work/merged"
+chmod 600 "$work/merged"
+cp "$work/merged" "$kubeconfig"
+rm -rf "$work"
+
 # Cilium needs a shared bpffs mount on every node; k3d nodes are containers, so mount it inside them
 for node in $(docker ps --filter "label=k3d.cluster=${CLUSTER}" --format '{{.Names}}' | grep -E -- '-(server|agent)-'); do
   if ! docker exec "$node" sh -c 'mount | grep -q "/sys/fs/bpf type bpf"'; then
@@ -31,7 +41,7 @@ helm upgrade --install cilium cilium \
 stale=0
 for node in $(docker ps --filter "label=k3d.cluster=${CLUSTER}" --format '{{.Names}}' | grep -E -- '-(server|agent)-'); do
   ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$node")
-  known=$(kubectl --context "$CTX" get ciliumnode "$node" -o jsonpath='{.spec.addresses[?(@.type=="InternalIP")].ip}' 2>/dev/null || true)
+  known=$(kubectl --context "$CTX" get ciliumnode "${node#k3d-}" -o jsonpath='{.spec.addresses[?(@.type=="InternalIP")].ip}' 2>/dev/null || true)
   [ -z "$known" ] || [ "$known" = "$ip" ] || stale=1
 done
 if [ "$stale" = 1 ]; then
