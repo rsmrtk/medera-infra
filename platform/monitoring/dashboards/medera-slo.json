@@ -24,7 +24,8 @@
    "fieldConfig": {
     "defaults": {
      "unit": "percentunit",
-     "decimals": 2
+     "decimals": 2,
+     "noValue": "Counted Mon-Fri 09:00-18:00"
     },
     "overrides": []
    },
@@ -33,7 +34,12 @@
      "refId": "A",
      "expr": "avg_over_time(medera:availability:bh[30d])"
     }
-   ]
+   ],
+   "options": {
+    "text": {
+     "valueSize": 28
+    }
+   }
   },
   {
    "type": "stat",
@@ -51,7 +57,8 @@
    "fieldConfig": {
     "defaults": {
      "unit": "percentunit",
-     "decimals": 2
+     "decimals": 2,
+     "noValue": "Counted Mon-Fri 09:00-18:00"
     },
     "overrides": []
    },
@@ -60,7 +67,12 @@
      "refId": "A",
      "expr": "1 - (1 - avg_over_time(medera:availability:bh[30d])) / 0.005"
     }
-   ]
+   ],
+   "options": {
+    "text": {
+     "valueSize": 28
+    }
+   }
   },
   {
    "type": "stat",
@@ -78,7 +90,8 @@
    "fieldConfig": {
     "defaults": {
      "unit": "percentunit",
-     "decimals": 2
+     "decimals": 2,
+     "noValue": "Counted Mon-Fri 09:00-18:00"
     },
     "overrides": []
    },
@@ -87,7 +100,12 @@
      "refId": "A",
      "expr": "1 - medera:latency_slow:ratio_rate1h"
     }
-   ]
+   ],
+   "options": {
+    "text": {
+     "valueSize": 28
+    }
+   }
   },
   {
    "type": "stat",
@@ -105,7 +123,8 @@
    "fieldConfig": {
     "defaults": {
      "unit": "none",
-     "decimals": 2
+     "decimals": 2,
+     "noValue": "Counted Mon-Fri 09:00-18:00"
     },
     "overrides": []
    },
@@ -114,7 +133,12 @@
      "refId": "A",
      "expr": "medera:availability_errors:ratio_rate1h / 0.005"
     }
-   ]
+   ],
+   "options": {
+    "text": {
+     "valueSize": 28
+    }
+   }
   },
   {
    "type": "timeseries",
@@ -131,7 +155,8 @@
    },
    "fieldConfig": {
     "defaults": {
-     "unit": "none"
+     "unit": "none",
+     "noValue": "Counted Mon-Fri 09:00-18:00"
     },
     "overrides": []
    },
@@ -168,7 +193,8 @@
    },
    "fieldConfig": {
     "defaults": {
-     "unit": "percentunit"
+     "unit": "percentunit",
+     "noValue": "Counted Mon-Fri 09:00-18:00"
     },
     "overrides": []
    },
@@ -207,7 +233,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum by (envoy_response_code_class) (rate(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~\"httproute/openmrs/.*\"}[5m]))",
+     "expr": "sum by (envoy_response_code_class) (rate(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~\"httproute/medera/.*\"}[5m]))",
      "legendFormat": "{{envoy_response_code_class}}xx"
     }
    ]
@@ -251,7 +277,7 @@
   }
  ],
  "tags": [
-  "openmrs",
+  "medera",
   "slo"
  ]
 }
