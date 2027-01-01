@@ -16,8 +16,9 @@ defaultRules:
 prometheus:
   prometheusSpec:
     externalLabels: { env: "@ENV@" }
-    retention: 7d
-    retentionSize: 8GB
+    # The SLO window is 30 days: shorter retention silently drops incidents from it. About 2400 samples/s need 10-15 GB
+    retention: 35d
+    retentionSize: 20GB
     # Receives OTLP metrics from Alloy (OpenMRS JVM)
     enableRemoteWriteReceiver: true
     # Select every ServiceMonitor, PodMonitor, Probe and PrometheusRule, not only those with the release label
@@ -32,7 +33,7 @@ prometheus:
       volumeClaimTemplate:
         spec:
           accessModes: [ReadWriteOnce]
-          resources: { requests: { storage: 10Gi } }
+          resources: { requests: { storage: 25Gi } }
 
 alertmanager:
   alertmanagerSpec:

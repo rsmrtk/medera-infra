@@ -32,7 +32,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "avg_over_time(medera:availability:bh[30d])"
+     "expr": "medera:availability:ratio_30d"
     }
    ],
    "options": {
@@ -65,7 +65,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "1 - (1 - avg_over_time(medera:availability:bh[30d])) / 0.005"
+     "expr": "1 - (1 - medera:availability:ratio_30d) / 0.005"
     }
    ],
    "options": {

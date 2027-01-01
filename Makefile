@@ -4,7 +4,7 @@ export ENV
 STATE := $(HOME)/.config/medera/$(ENV)
 
 .PHONY: help shared bootstrap platform up down purge shared-down ca-purge check test test-app test-alert \
-	test-gitops backup-test dr-drill telegram argocd-password grafana-password medera-password
+	test-gitops test-db-loss backup-test dr-drill telegram argocd-password grafana-password medera-password
 
 help:
 	@echo "Usage: make <target> ENV=staging|prod"
@@ -18,6 +18,7 @@ help:
 	@echo "test-app         REST and browser tests of the application"
 	@echo "test-gitops      a Git change reaches the cluster through Argo CD and is reverted (two commits in medera-envs)"
 	@echo "test-alert       artificial backend failure must fire a page alert (downtime 10-15 min)"
+	@echo "test-db-loss     the DB disappears while the backend starts: the backend must recover by itself (downtime about 5 min)"
 	@echo "backup-test      DB restore test with PITR (RTO/RPO) and a Velero volume backup and restore"
 	@echo "dr-drill         loss of the primary DB pod and of the data volume, measures RTO and RPO (downtime about 15 min)"
 	@echo "telegram         store the alert bot token and chat id in OpenBao (prod only)"
@@ -67,6 +68,9 @@ test-gitops:
 
 test-alert:
 	./scripts/test-alert.sh
+
+test-db-loss:
+	./scripts/test-db-loss.sh
 
 backup-test:
 	./scripts/backup-test.sh

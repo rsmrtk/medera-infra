@@ -8,6 +8,7 @@
 # would falsely burn the budget. Gate: the medera:business_hours rule. It is in UTC (Prometheus has no time zones):
 #   winter (EET, UTC+2): 07:00-16:00 UTC = 09:00-18:00 Kyiv.  <-- active now
 #   DST WARNING: in summer (EEST, UTC+3) move the window to 06:00-15:00 UTC, otherwise the gate is off by 1 h.
+#   The same hours are repeated in medera:availability:ratio_30d.
 # Other metrics (response codes, p50/p95/p99, backups, DR) are NOT gated and always show the current state.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
@@ -67,6 +68,20 @@ spec:
                 / sum(rate(envoy_cluster_upstream_rq_time_count{envoy_cluster_name=~"httproute/medera/medera/rule/2"}[30m]))
               )
             ) and on() medera:business_hours
+
+    - name: medera-slo-30d
+      interval: 1m
+      rules:
+        # Good checks / checks that should have run since the namespace was created. When the whole VM hangs, Prometheus hangs
+        # too, so an average of the recorded samples would hide the outage. Here a missing check counts as a failed one.
+        - record: medera:availability:ratio_30d
+          expr: >-
+            sum(sum_over_time(medera:availability:bh[30d]))
+            / sum(count_over_time((
+              vector(1) and on() (hour() >= 7) and on() (hour() < 16)
+              and on() (day_of_week() >= 1) and on() (day_of_week() <= 5)
+              and on() (vector(time()) >= scalar(kube_namespace_created{namespace="medera"} @ end()))
+            )[30d:30s]))
 
     - name: medera-slo-alerts
       rules:
